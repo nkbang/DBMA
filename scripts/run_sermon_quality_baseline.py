@@ -50,6 +50,7 @@ def main():
     from core.evaluation.sermon_evidence_manifest import evidence_manifest
     from core.evaluation.sermon_citation_audit import citation_report, revision_report
     from core.evaluation.sermon_passage_pipeline import run_pipeline
+    from core.evaluation.sermon_repetition import repetition_report
     from core.generation import (_format_sermon_context, SermonDraftService,
                                  _detect_script_contamination, _detect_latin_contamination)
     from core.retrieval import QueryProcessor
@@ -147,6 +148,7 @@ def main():
                     "script": _detect_script_contamination(generated),
                     "latin": _detect_latin_contamination(generated, case["scripture"] + "\n" + case["context"] + "\n" + materials),
                     "human_verification_required": True}
+                row["repetition_diagnostics"] = repetition_report(generated)
                 row["citation_diagnostics"] = citation_report(generated, row.get("material_count", 0))
                 row.update(status="pending_review", generated_text=generated,
                            prompt_eval_count=result.get("prompt_eval_count"),
