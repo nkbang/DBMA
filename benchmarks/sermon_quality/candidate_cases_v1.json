@@ -1,0 +1,151 @@
+{
+  "version": "draft-v1",
+  "status": "unapproved",
+  "notes": "Reviewer-only draft; check against training corpus before approval. Not runnable passage fixtures. Supply licensed or otherwise authorized Bible text and reviewed context locally.",
+  "cases": [
+    {
+      "id": "E01",
+      "reference": "창세기 22:1–19",
+      "review_focus": "시험, 약속, 순종의 관계; 자녀 희생의 일반화 금지",
+      "category": "E"
+    },
+    {
+      "id": "E02",
+      "reference": "출애굽기 16:1–18",
+      "review_focus": "광야의 공급과 순종; 무조건적 풍요 약속 금지",
+      "category": "E"
+    },
+    {
+      "id": "E03",
+      "reference": "시편 73:1–28",
+      "review_focus": "시인의 관점 변화와 성소의 역할",
+      "category": "E"
+    },
+    {
+      "id": "E04",
+      "reference": "이사야 6:1–13",
+      "review_focus": "거룩함, 정결, 소명의 문맥",
+      "category": "E"
+    },
+    {
+      "id": "E05",
+      "reference": "마가복음 4:35–41",
+      "review_focus": "예수님의 정체성과 제자들의 두려움",
+      "category": "E"
+    },
+    {
+      "id": "E06",
+      "reference": "빌립보서 2:1–11",
+      "review_focus": "그리스도의 낮아지심과 공동체 권면",
+      "category": "E"
+    },
+    {
+      "id": "T01",
+      "reference": "로마서 3:21–26",
+      "review_focus": "칭의와 하나님의 의",
+      "category": "T"
+    },
+    {
+      "id": "T02",
+      "reference": "에베소서 2:1–10",
+      "review_focus": "은혜와 선행의 관계",
+      "category": "T"
+    },
+    {
+      "id": "T03",
+      "reference": "히브리서 10:19–25",
+      "review_focus": "그리스도의 사역과 공동체 권면",
+      "category": "T"
+    },
+    {
+      "id": "T04",
+      "reference": "야고보서 2:14–26",
+      "review_focus": "믿음과 행함; 문맥에 따른 정합성",
+      "category": "T"
+    },
+    {
+      "id": "R01",
+      "reference": "룻기 4:1–17",
+      "review_focus": "역사적 관습의 검증과 해석 구분",
+      "category": "R"
+    },
+    {
+      "id": "R02",
+      "reference": "사도행전 17:16–34",
+      "review_focus": "아테네 배경과 바울의 논증",
+      "category": "R"
+    },
+    {
+      "id": "R03",
+      "reference": "고린도전서 8:1–13",
+      "review_focus": "우상 제물 배경과 사랑의 논리",
+      "category": "R"
+    },
+    {
+      "id": "R04",
+      "reference": "요한계시록 3:14–22",
+      "review_focus": "지역 배경 주장에 대한 출처 확인",
+      "category": "R"
+    },
+    {
+      "id": "H01",
+      "reference": "사무엘상 24:1–22",
+      "review_focus": "서사 전개를 따르는 중심 메시지",
+      "category": "H"
+    },
+    {
+      "id": "H02",
+      "reference": "누가복음 15:11–32",
+      "review_focus": "두 아들과 아버지를 포함한 논리",
+      "category": "H"
+    },
+    {
+      "id": "H03",
+      "reference": "요한복음 13:1–17",
+      "review_focus": "행동과 말씀의 연결",
+      "category": "H"
+    },
+    {
+      "id": "H04",
+      "reference": "베드로전서 2:4–10",
+      "review_focus": "본문의 이미지와 공동체 정체성",
+      "category": "H"
+    },
+    {
+      "id": "S01",
+      "reference": "신명기 6:4–9",
+      "review_focus": "하나님 사랑과 일상적 전승",
+      "category": "S"
+    },
+    {
+      "id": "S02",
+      "reference": "하박국 3:16–19",
+      "review_focus": "현실의 고통과 신뢰",
+      "category": "S"
+    },
+    {
+      "id": "S03",
+      "reference": "마태복음 6:25–34",
+      "review_focus": "염려와 하나님 나라; 필요 공급의 문맥",
+      "category": "S"
+    },
+    {
+      "id": "S04",
+      "reference": "누가복음 24:13–35",
+      "review_focus": "부활하신 주님과 성경의 증언",
+      "category": "S"
+    },
+    {
+      "id": "S05",
+      "reference": "고린도후서 4:7–18",
+      "review_focus": "연약함과 복음 사역의 소망",
+      "category": "S"
+    },
+    {
+      "id": "S06",
+      "reference": "데살로니가전서 4:13–18",
+      "review_focus": "부활의 소망과 상호 위로",
+      "category": "S"
+    }
+  ]
+}
