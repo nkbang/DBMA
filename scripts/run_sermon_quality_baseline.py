@@ -21,6 +21,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", required=True)
     parser.add_argument("--judge-model", help="Optional distinct local diagnostic model")
+    parser.add_argument("--guided-revision", action="store_true", help="Preserve a separately evaluated revision candidate")
     parser.add_argument("--passage-file", type=Path, required=True,
                         help="Local UTF-8 JSON array: id, reference, scripture, context")
     parser.add_argument("--mode", choices=["local", "rag", "rag_policy", "production_service", "passage_pipeline"], required=True)
@@ -28,6 +29,8 @@ def main():
     parser.add_argument("--context", type=int, default=65536)
     parser.add_argument("--limit", type=int)
     args = parser.parse_args()
+    if args.guided_revision and (not args.judge_model or args.mode != "passage_pipeline"):
+        parser.error("Guided revision requires passage_pipeline and a distinct judge")
     if args.judge_model and args.judge_model.strip() == args.model.strip():
         parser.error("Judge model must differ from generator")
     if args.k < 1 or args.context < 1 or (args.limit is not None and args.limit < 1):
@@ -53,6 +56,7 @@ def main():
     from core.evaluation.sermon_repetition import repetition_report
     from core.evaluation.sermon_semantic_review import inspect_sermon
     from core.evaluation.sermon_source_overlap import compare_sources
+    from core.evaluation.sermon_guided_revision import revise_once
     from core.generation import (_format_sermon_context, SermonDraftService,
                                  _detect_script_contamination, _detect_latin_contamination)
     from core.retrieval import QueryProcessor
@@ -185,6 +189,18 @@ def main():
                     except Exception as exc:
                         row["semantic_diagnostics"] = {"status": "error", "error": str(exc)}
                         failures += 1
+                    if args.guided_revision:
+                        try:
+                            revision_result = revise_once(case, materials, generated, generate_stage, judge_generate)
+                            row["guided_revision"] = revision_result
+                            candidate = revision_result["candidate"]
+                            if candidate is not None:
+                                row["guided_revision_score"] = evaluate(case, materials, candidate, judge_generate,
+                                    generator_model=args.model, judge_model=args.judge_model)
+                                row["guided_revision_citations"] = citation_report(candidate, row["material_count"])
+                        except Exception as exc:
+                            row["guided_revision_error"] = str(exc)
+                            failures += 1
                     diagnostics = row["judge_diagnostics"]
                     if any(d["status"] == "error" for d in diagnostics.values()):
                         failures += 1
