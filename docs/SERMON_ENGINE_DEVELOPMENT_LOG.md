@@ -53,3 +53,8 @@ Next: inspect existing language/repetition guards; unify experimental policy; te
 - IMPLEMENTED: nine semantic/overlap/revision tests (2e44443). Latest CI #151 in progress at check; no new pass claim.
 - TESTED: CI #134 completed successfully, 3732 passed, 23 skipped, 17 warnings; 37 feature tests confirmed through Sprint 10.
 - BLOCKED: local corpus access and Ollama real inference, authorized passage fixture, actual pastoral adoption and model optimization. No production merge.
+
+## Sprints 22–24: Codex handoff
+- PROTOCOL: local validation runbook (f6ae342); no inference or training results claimed.
+- HANDOFF: owner requested full transfer to Codex; repository handoff document created (fa2fcca). Direct Codex session launch not available from the current chat. Codex must open the local repository and read the handoff.
+- Next: local read-only inventory, latest CI, defect audit, pilot, optimization, holdout and pastoral validation. No production merge without owner approval.
