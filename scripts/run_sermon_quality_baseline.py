@@ -52,6 +52,7 @@ def main():
     from core.evaluation.sermon_passage_pipeline import run_pipeline
     from core.evaluation.sermon_repetition import repetition_report
     from core.evaluation.sermon_semantic_review import inspect_sermon
+    from core.evaluation.sermon_source_overlap import compare_sources
     from core.generation import (_format_sermon_context, SermonDraftService,
                                  _detect_script_contamination, _detect_latin_contamination)
     from core.retrieval import QueryProcessor
@@ -152,6 +153,9 @@ def main():
                     "latin": _detect_latin_contamination(generated, case["scripture"] + "\n" + case["context"] + "\n" + materials),
                     "human_verification_required": True}
                 row["repetition_diagnostics"] = repetition_report(generated)
+                row["source_overlap"] = compare_sources(generated, [
+                    {"id": str(item["label"]) + ":" + item["tsu_id"], "text": item["content"]}
+                    for item in row.get("evidence_manifest", [])])
                 row["citation_diagnostics"] = citation_report(generated, row.get("material_count", 0))
                 row.update(status="pending_review", generated_text=generated,
                            prompt_eval_count=result.get("prompt_eval_count"),
