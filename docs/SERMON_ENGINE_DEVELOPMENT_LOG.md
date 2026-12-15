@@ -45,3 +45,11 @@ Next: inspect existing language/repetition guards; unify experimental policy; te
 - IMPLEMENTED: three tests covering shared policy and surface repetition (ec3c034); execution not yet confirmed.
 - Decision: preserve original sermon text; repeated short expressions excluded by preliminary 20-character threshold, not empirically calibrated. Surface repetition is not semantic duplication or low knowledge value.
 - Next: verify CI; develop structured semantic review with traceable evidence; local pilot remains blocked by local environment access and authorized passage fixture.
+
+## Sprints 18–21: semantic diagnostics, overlap screening, bounded revision
+- IMPLEMENTED: structured model findings with verbatim sermon excerpt validation (15616df); runner integration and direct-generation truncation rejection (1fa4aa6).
+- IMPLEMENTED: exact phrase overlap against supplied sources (e880c90), retrieval TSU integration (d3b8408). No plagiarism verdict or corpus-wide originality guarantee. Twelve-token window is preliminary.
+- IMPLEMENTED: bounded guided revision (2e76d5d), optional runner integration retaining original and separate candidate (ae56469). No automatic adoption.
+- IMPLEMENTED: nine semantic/overlap/revision tests (2e44443). Latest CI #151 in progress at check; no new pass claim.
+- TESTED: CI #134 completed successfully, 3732 passed, 23 skipped, 17 warnings; 37 feature tests confirmed through Sprint 10.
+- BLOCKED: local corpus access and Ollama real inference, authorized passage fixture, actual pastoral adoption and model optimization. No production merge.
