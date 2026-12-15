@@ -1,5 +1,6 @@
 """Independent model diagnostics; never grants human approval."""
 import json
+from core.evaluation.sermon_homiletical_policy import REVIEW_POLICY, VERSION
 from core.evaluation.sermon_quality_rubric import assess, WEIGHTS, FATAL_FLAGS
 
 def evaluate(case, evidence, text, generate, *, generator_model, judge_model):
@@ -14,6 +15,7 @@ def evaluate(case, evidence, text, generate, *, generator_model, judge_model):
 지시 준수(instructions)를 평가하라. 원자료를 직접 확인할 수 없는 주장은 미확인으로 표시하라.
 JSON 객체만 반환하라: scores, fatal_flags, rationale.
 fatal_flags는 확인된 치명적 오류에만 사용하라. 허용 값: """ + json.dumps(sorted(FATAL_FLAGS))
+    prompt += "\n" + REVIEW_POLICY
     prompt += "\n입력:\n" + json.dumps({"case": case, "evidence": evidence, "sermon": text}, ensure_ascii=False)
     data = json.loads(generate(prompt))
     rationale = data["rationale"]
@@ -22,4 +24,4 @@ fatal_flags는 확인된 치명적 오류에만 사용하라. 허용 값: """ + 
     result = assess(data["scores"], data["fatal_flags"])
     return {**result, "scores": data["scores"], "rationale": rationale,
             "judge_model": judge_model, "generator_model": generator_model,
-            "review_type": "model_diagnostic", "original_source_verified": False}
+            "review_type": "model_diagnostic", "policy_version": VERSION, "original_source_verified": False}
