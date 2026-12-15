@@ -52,6 +52,7 @@ def main():
             parser.error("Duplicate case id")
         seen.add(case["id"])
     import ollama
+    from core.evaluation.sermon_citation_audit import citation_report, revision_report
     from core.evaluation.sermon_passage_pipeline import run_pipeline
     from core.generation import _format_sermon_context, SermonDraftService
     from core.retrieval import QueryProcessor
@@ -78,7 +79,10 @@ def main():
                     candidates = response.top_k_results
                     if not candidates:
                         raise RuntimeError("No retrieved evidence")
-                    materials = _format_sermon_context(candidates)
+                    # Match the existing formatter and production service limit.
+                    candidates = candidates[:15]
+                    materials = _format_sermon_context(candidates, max_items=15)
+                    row["material_count"] = len(candidates)
                     row["candidate_ids"] = [str(getattr(c, "id", "") or
                         (getattr(c, "metadata", {}) or {}).get("tsu_id", ""))
                         for c in candidates]
@@ -132,6 +136,8 @@ def main():
                     pipeline = run_pipeline(case, materials, generate_stage, trace=row["stages"])
                     generated = pipeline["generated_text"]
                     row["audit"] = pipeline["audit"]
+                    row["revision_diagnostics"] = revision_report(
+                        row["stages"]["draft"], generated, row["material_count"])
                     result = {}
                 else:
                     result = ollama.generate(model=args.model, prompt=prompt,
@@ -139,6 +145,7 @@ def main():
                     generated = result["response"]
                 if not isinstance(generated, str) or not generated.strip():
                     raise RuntimeError("Empty generation")
+                row["citation_diagnostics"] = citation_report(generated, row.get("material_count", 0))
                 row.update(status="pending_review", generated_text=generated,
                            prompt_eval_count=result.get("prompt_eval_count"),
                            eval_count=result.get("eval_count"),
