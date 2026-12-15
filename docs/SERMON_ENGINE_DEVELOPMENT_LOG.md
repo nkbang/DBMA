@@ -39,3 +39,9 @@ Next: inspect existing language/repetition guards; unify experimental policy; te
 - Preserve baseline generation prompts for local, rag and production_service modes. Language diagnostics are observational across modes, not an automatic approval gate.
 - BLOCKED/UNVERIFIED: new integration tests, latest CI confirmation, automatic correction, semantic repetition, contextual cross-reference verification, originality comparison and local Philippians 4:10–20 experiment.
 - Next: test common policy integration and language diagnostics before implementing additional semantic checks.
+
+## Sprint 17: surface repetition integration
+- IMPLEMENTED: exact repetition diagnostic (2a242e2), benchmark integration across all five modes (ad383d4).
+- IMPLEMENTED: three tests covering shared policy and surface repetition (ec3c034); execution not yet confirmed.
+- Decision: preserve original sermon text; repeated short expressions excluded by preliminary 20-character threshold, not empirically calibrated. Surface repetition is not semantic duplication or low knowledge value.
+- Next: verify CI; develop structured semantic review with traceable evidence; local pilot remains blocked by local environment access and authorized passage fixture.
