@@ -31,7 +31,7 @@ def main():
     parser.add_argument("--model", required=True)
     parser.add_argument("--passage-file", type=Path, required=True,
                         help="Local UTF-8 JSON array: id, reference, scripture, context")
-    parser.add_argument("--mode", choices=["local", "rag", "rag_policy", "production_service"], required=True)
+    parser.add_argument("--mode", choices=["local", "rag", "rag_policy", "production_service", "passage_pipeline"], required=True)
     parser.add_argument("--k", type=int, default=20)
     parser.add_argument("--context", type=int, default=65536)
     parser.add_argument("--limit", type=int)
@@ -52,6 +52,7 @@ def main():
             parser.error("Duplicate case id")
         seen.add(case["id"])
     import ollama
+    from core.evaluation.sermon_passage_pipeline import run_pipeline
     from core.generation import _format_sermon_context, SermonDraftService
     from core.retrieval import QueryProcessor
     processor = QueryProcessor() if args.mode != "local" else None
@@ -110,6 +111,27 @@ def main():
                         parts.append(text)
                     parts.append(outline.conclusion)
                     generated = "\n\n".join(parts)
+                    result = {}
+                elif args.mode == "passage_pipeline":
+                    row["prompt_sha256"] = None
+                    row["stages"] = {}
+                    row["stage_metrics"] = []
+                    def generate_stage(stage_prompt):
+                        response = ollama.generate(
+                            model=args.model, prompt=stage_prompt,
+                            options={"temperature": 0.1, "seed": 42, "num_ctx": args.context})
+                        row["stage_metrics"].append({
+                            "prompt_sha256": hashlib.sha256(stage_prompt.encode()).hexdigest(),
+                            "prompt_eval_count": response.get("prompt_eval_count"),
+                            "eval_count": response.get("eval_count"),
+                            "total_duration": response.get("total_duration"),
+                            "done_reason": response.get("done_reason")})
+                        if response.get("done_reason") == "length":
+                            raise RuntimeError("Stage output truncated")
+                        return response["response"]
+                    pipeline = run_pipeline(case, materials, generate_stage, trace=row["stages"])
+                    generated = pipeline["generated_text"]
+                    row["audit"] = pipeline["audit"]
                     result = {}
                 else:
                     result = ollama.generate(model=args.model, prompt=prompt,
