@@ -1,0 +1,33 @@
+# DBMA Sermon Engine Development Log
+
+Status: experimental / PR #129 / no production merge.
+Date: 2026-12-14 (America/Chicago).
+Parent standard: DBMA-PB-001 v1.0.1. Full local audit and planned v1.0.11 revision remain pending; this log does not replace that standard.
+
+## Working rules
+- Record each substantive change, commit, test evidence, decision, blocker and next action.
+- Distinguish IMPLEMENTED, TESTED, MEASURED, BLOCKED and PROPOSED.
+- Never equate mocked tests with actual Ollama sermon quality.
+- Preserve local corpus privacy; never commit private evidence or generated sermons.
+- C1 / Co / Cline: read this log and current branch history before modifying shared code.
+- No merge or release before required verification and explicit approval.
+
+## Retrospective checkpoint (Sprints 1–12)
+| Area | Evidence | State |
+|---|---|---|
+| Rubric and human review | 719ab487, 86723dd7 | TESTED |
+| Passage-led composition | e88af93, 5564779 | TESTED for mocked pipeline |
+| Citation diagnostics | fd2fb51, 69d521b | TESTED for structural checks |
+| TSU evidence manifest | 0be2193, 3cad689 | IMPLEMENTED |
+| Independent judge | 1dcaf29, dbb6dfa | IMPLEMENTED |
+| Training export | ef8540d, 27260c3 | IMPLEMENTED |
+| Holdout regression | c079ad2, 6b24ce7 | IMPLEMENTED |
+| Matrix runner | 74a19ac, 66dd4d6 | IMPLEMENTED |
+
+CI Run #123: 3711 passed, 23 skipped, 17 warnings; 16 sermon-specific tests confirmed from logs. Later commits require separate verification. 41 test cases authored by Sprint 12; not all confirmed passing. Actual local generation: no measured runs confirmed.
+
+## Sprint 13–14: requirements reconciliation
+User approved integration of passage-led original composition, contextual cross-references, single central message, no forced outline, restrained direct quotations, research depth, useful nonrepetitive knowledge, Korean language integrity and source accountability.
+Parent baseline revision is BLOCKED pending local inventory. Do not invent or supersede missing authoritative documents.
+First integration case: Philippians 4:10–20; adult Korean congregation, approximately 30 minutes; compare actual outputs under documented conditions, including perspective change and measured read-aloud duration.
+Next: inspect existing language/repetition guards; unify experimental policy; test; check latest CI; prepare authorized local fixture; execute local pilot.
