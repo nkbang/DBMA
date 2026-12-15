@@ -51,6 +51,7 @@ def main():
     from core.evaluation.sermon_citation_audit import citation_report, revision_report
     from core.evaluation.sermon_passage_pipeline import run_pipeline
     from core.evaluation.sermon_repetition import repetition_report
+    from core.evaluation.sermon_semantic_review import inspect_sermon
     from core.generation import (_format_sermon_context, SermonDraftService,
                                  _detect_script_contamination, _detect_latin_contamination)
     from core.retrieval import QueryProcessor
@@ -140,6 +141,8 @@ def main():
                 else:
                     result = ollama.generate(model=args.model, prompt=prompt,
                         options={"temperature": 0.1, "seed": 42, "num_ctx": args.context})
+                    if result.get("done_reason") == "length":
+                        raise RuntimeError("Generation output truncated")
                     generated = result["response"]
                 if not isinstance(generated, str) or not generated.strip():
                     raise RuntimeError("Empty generation")
@@ -173,6 +176,11 @@ def main():
                                 generator_model=args.model, judge_model=args.judge_model)
                         except Exception as exc:
                             row["judge_diagnostics"][variant] = {"status": "error", "error": str(exc)}
+                    try:
+                        row["semantic_diagnostics"] = inspect_sermon(case, materials, generated, judge_generate)
+                    except Exception as exc:
+                        row["semantic_diagnostics"] = {"status": "error", "error": str(exc)}
+                        failures += 1
                     diagnostics = row["judge_diagnostics"]
                     if any(d["status"] == "error" for d in diagnostics.values()):
                         failures += 1
