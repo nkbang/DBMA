@@ -29,6 +29,7 @@ POLICY = """본문의 문학적·역사적 문맥에서 하나의 중심 명제�
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", required=True)
+    parser.add_argument("--judge-model", help="Optional distinct local diagnostic model")
     parser.add_argument("--passage-file", type=Path, required=True,
                         help="Local UTF-8 JSON array: id, reference, scripture, context")
     parser.add_argument("--mode", choices=["local", "rag", "rag_policy", "production_service", "passage_pipeline"], required=True)
@@ -36,6 +37,8 @@ def main():
     parser.add_argument("--context", type=int, default=65536)
     parser.add_argument("--limit", type=int)
     args = parser.parse_args()
+    if args.judge_model and args.judge_model.strip() == args.model.strip():
+        parser.error("Judge model must differ from generator")
     if args.k < 1 or args.context < 1 or (args.limit is not None and args.limit < 1):
         parser.error("Positive limits required")
     cases = json.loads(args.passage_file.read_text(encoding="utf-8"))
@@ -52,6 +55,7 @@ def main():
             parser.error("Duplicate case id")
         seen.add(case["id"])
     import ollama
+    from core.evaluation.sermon_independent_judge import evaluate
     from core.evaluation.sermon_evidence_manifest import evidence_manifest
     from core.evaluation.sermon_citation_audit import citation_report, revision_report
     from core.evaluation.sermon_passage_pipeline import run_pipeline
@@ -151,6 +155,31 @@ def main():
                            prompt_eval_count=result.get("prompt_eval_count"),
                            eval_count=result.get("eval_count"),
                            total_duration=result.get("total_duration"))
+                if args.judge_model:
+                    row["judge_model"] = args.judge_model
+                    row["judge_diagnostics"] = {}
+                    def judge_generate(judge_prompt):
+                        response = ollama.generate(model=args.judge_model, prompt=judge_prompt,
+                            format="json", options={"temperature": 0.0, "seed": 42, "num_ctx": args.context})
+                        if response.get("done_reason") == "length":
+                            raise RuntimeError("Judge output truncated")
+                        return response["response"]
+                    variants = {"final": generated}
+                    if args.mode == "passage_pipeline":
+                        variants["draft"] = row["stages"]["draft"]
+                    for variant, text in variants.items():
+                        try:
+                            row["judge_diagnostics"][variant] = evaluate(
+                                case, materials, text, judge_generate,
+                                generator_model=args.model, judge_model=args.judge_model)
+                        except Exception as exc:
+                            row["judge_diagnostics"][variant] = {"status": "error", "error": str(exc)}
+                    diagnostics = row["judge_diagnostics"]
+                    if any(d["status"] == "error" for d in diagnostics.values()):
+                        failures += 1
+                    if "draft" in diagnostics and all("score" in d for d in diagnostics.values()):
+                        row["model_score_delta"] = diagnostics["final"]["score"] - diagnostics["draft"]["score"]
+                        row["quality_improvement_verified"] = False
             except Exception as exc:
                 failures += 1
                 row["error"] = str(exc)
