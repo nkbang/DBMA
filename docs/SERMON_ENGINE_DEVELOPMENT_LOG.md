@@ -58,3 +58,9 @@ Next: inspect existing language/repetition guards; unify experimental policy; te
 - PROTOCOL: local validation runbook (f6ae342); no inference or training results claimed.
 - HANDOFF: owner requested full transfer to Codex; repository handoff document created (fa2fcca). Direct Codex session launch not available from the current chat. Codex must open the local repository and read the handoff.
 - Next: local read-only inventory, latest CI, defect audit, pilot, optimization, holdout and pastoral validation. No production merge without owner approval.
+
+## Sprint 21 verification checkpoint / Sprint 22–24 handoff
+- TESTED: CI Run #151 (49472149615), job 152294889093, source commit 2e44443: 3748 passed, 23 skipped, 17 warnings in 134.12s. All 53 authored feature test cases accounted for across confirmed CI results; 16 additional cases confirmed in this run (matrix 4, policy 3, semantic revision 9).
+- IMPLEMENTED: local validation and release handoff document (f6ae342).
+- AUDIT: matrix preflight currently rechecks inputs before each mode but not after; separate retrieval calls may vary evidence. Regression gate should distinguish missing/error diagnostics and compare evidence/configuration provenance. These are remaining hardening items, not fixed by this checkpoint.
+- BLOCKED: real inference, local authorized fixture, human source verification, optimization and release. CI success is not evidence of sermon quality.
