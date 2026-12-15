@@ -31,7 +31,7 @@ def main():
     parser.add_argument("--model", required=True)
     parser.add_argument("--passage-file", type=Path, required=True,
                         help="Local UTF-8 JSON array: id, reference, scripture, context")
-    parser.add_argument("--mode", choices=["local", "rag", "rag_policy"], required=True)
+    parser.add_argument("--mode", choices=["local", "rag", "rag_policy", "production_service"], required=True)
     parser.add_argument("--k", type=int, default=20)
     parser.add_argument("--context", type=int, default=65536)
     parser.add_argument("--limit", type=int)
@@ -52,9 +52,10 @@ def main():
             parser.error("Duplicate case id")
         seen.add(case["id"])
     import ollama
-    from core.generation import _format_sermon_context
+    from core.generation import _format_sermon_context, SermonDraftService
     from core.retrieval import QueryProcessor
     processor = QueryProcessor() if args.mode != "local" else None
+    service = SermonDraftService() if args.mode == "production_service" else None
     out_dir = Path("output/eval")
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"sermon_quality_{uuid.uuid4().hex}.jsonl"
@@ -87,9 +88,33 @@ def main():
                           + "\n문맥: " + case["context"] + "\n참고 자료:\n" + materials)
                 row["prompt_sha256"] = hashlib.sha256(prompt.encode()).hexdigest()
                 row["evidence_sha256"] = hashlib.sha256(materials.encode()).hexdigest()
-                result = ollama.generate(model=args.model, prompt=prompt,
-                    options={"temperature": 0.1, "seed": 42, "num_ctx": args.context})
-                generated = result["response"]
+                if service:
+                    # Existing service path, not a replay of the interactive UI.
+                    row["seed"] = None
+                    row["context_size"] = None
+                    row["prompt_sha256"] = None
+                    row["sermon_format"] = "강해설교"
+                    source = case["reference"] + "\n" + case["scripture"] + "\n" + case["context"]
+                    outline, error = service.generate_outline(
+                        source, candidates, sermon_format="강해설교",
+                        gen_model=args.model, temperature=0.1)
+                    if error or not outline.points:
+                        raise RuntimeError(error or "Empty outline")
+                    parts = [outline.title, outline.introduction]
+                    for point in outline.points:
+                        text, error, guard = service.expand_point(
+                            point, source, candidates, sermon_format="강해설교",
+                            gen_model=args.model, temperature=0.1)
+                        if error or not text.strip():
+                            raise RuntimeError(error or "Empty expansion")
+                        parts.append(text)
+                    parts.append(outline.conclusion)
+                    generated = "\n\n".join(parts)
+                    result = {}
+                else:
+                    result = ollama.generate(model=args.model, prompt=prompt,
+                        options={"temperature": 0.1, "seed": 42, "num_ctx": args.context})
+                    generated = result["response"]
                 if not isinstance(generated, str) or not generated.strip():
                     raise RuntimeError("Empty generation")
                 row.update(status="pending_review", generated_text=generated,
