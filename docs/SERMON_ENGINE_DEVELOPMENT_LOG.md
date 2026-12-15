@@ -31,3 +31,11 @@ User approved integration of passage-led original composition, contextual cross-
 Parent baseline revision is BLOCKED pending local inventory. Do not invent or supersede missing authoritative documents.
 First integration case: Philippians 4:10–20; adult Korean congregation, approximately 30 minutes; compare actual outputs under documented conditions, including perspective change and measured read-aloud duration.
 Next: inspect existing language/repetition guards; unify experimental policy; test; check latest CI; prepare authorized local fixture; execute local pilot.
+
+## Sprints 15–16: shared homiletical policy and language diagnostics
+- IMPLEMENTED: DHS-draft-1 policy module (5e7af1c).
+- IMPLEMENTED: passage pipeline and independent judge share review policy (8c5197a, 08953d9).
+- IMPLEMENTED: benchmark runner records policy version and reuses existing script/Latin contamination detectors (094c170).
+- Preserve baseline generation prompts for local, rag and production_service modes. Language diagnostics are observational across modes, not an automatic approval gate.
+- BLOCKED/UNVERIFIED: new integration tests, latest CI confirmation, automatic correction, semantic repetition, contextual cross-reference verification, originality comparison and local Philippians 4:10–20 experiment.
+- Next: test common policy integration and language diagnostics before implementing additional semantic checks.
