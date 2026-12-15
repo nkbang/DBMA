@@ -52,6 +52,7 @@ def main():
             parser.error("Duplicate case id")
         seen.add(case["id"])
     import ollama
+    from core.evaluation.sermon_evidence_manifest import evidence_manifest
     from core.evaluation.sermon_citation_audit import citation_report, revision_report
     from core.evaluation.sermon_passage_pipeline import run_pipeline
     from core.generation import _format_sermon_context, SermonDraftService
@@ -60,10 +61,11 @@ def main():
     service = SermonDraftService() if args.mode == "production_service" else None
     out_dir = Path("output/eval")
     out_dir.mkdir(parents=True, exist_ok=True)
+    # Evidence contains local corpus excerpts; never commit run files.
     out = out_dir / f"sermon_quality_{uuid.uuid4().hex}.jsonl"
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     failures = 0
-    with out.open("x", encoding="utf-8") as fp:
+    with open(out, "x", encoding="utf-8", opener=lambda path, flags: __import__("os").open(path, flags, 0o600)) as fp:
         for case in cases[:args.limit]:
             started = time.monotonic()
             row = {"case_id": case["id"], "model": args.model, "mode": args.mode,
@@ -83,9 +85,8 @@ def main():
                     candidates = candidates[:15]
                     materials = _format_sermon_context(candidates, max_items=15)
                     row["material_count"] = len(candidates)
-                    row["candidate_ids"] = [str(getattr(c, "id", "") or
-                        (getattr(c, "metadata", {}) or {}).get("tsu_id", ""))
-                        for c in candidates]
+                    row["evidence_manifest"] = evidence_manifest(candidates)
+                    row["candidate_ids"] = [entry["tsu_id"] for entry in row["evidence_manifest"]]
                 prompt = ("다음 성경 본문으로 한국어 성인 회중을 위한 약 30분 설교문을 작성하라. "
                           "확인되지 않은 인용이나 사실을 만들지 마라.\n"
                           + (POLICY if args.mode == "rag_policy" else "")
