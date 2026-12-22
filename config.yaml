@@ -96,6 +96,7 @@ ollama:
     - "llama3.2:3b"
     - "my-theology-bot-v2:latest"
     - "llama3:latest"
+    - "glm-4.7-flash"
 
 # ── Progress Tracking Defaults ─────────────────────────
 progress_defaults:
