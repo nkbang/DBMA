@@ -27,8 +27,14 @@
 
 set -u
 
-DBMA_ROOT="${DBMA_ROOT:-/Users/David/DBMA}"
+# F01: 스크립트 위치를 기준으로 프로젝트 root 자동 결정 (override 허용)
+if [ -z "${DBMA_ROOT:-}" ]; then
+  _SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  DBMA_ROOT="$_SCRIPT_DIR"
+fi
 DBMA_ROOT="$(cd "$DBMA_ROOT" 2>/dev/null && pwd || echo "$DBMA_ROOT")"
+[ -d "$DBMA_ROOT" ] || die "DBMA_ROOT='$DBMA_ROOT' — 디렉터리 없음" 3
+[ -f "$DBMA_ROOT/config.yaml" ] || die "DBMA_ROOT='$DBMA_ROOT'에 config.yaml 없음" 3
 DBMA_ENV="${DBMA_ENV:-$HOME/envs/dbma311}"
 DBMA_PORT="${DBMA_PORT:-8501}"
 DBMA_HOST="${DBMA_HOST:-127.0.0.1}"
@@ -120,6 +126,8 @@ print('%s|%s|%s' % (d.get('pid',''), d.get('starttime',''), d.get('root','')))
   [ -n "$rec" ] || { log "REJECT" "상태 파일 파싱 실패 — 신호 금지"; return 1; }
   IFS='|' read -r pid st rt <<< "$rec"
   [ -n "$pid" ] || { log "REJECT" "상태 파일 PID 누락 — 신호 금지"; return 1; }
+  # F02: PID가 유효한 양의 정수인지 검사
+  case "$pid" in *[!0-9]*|'') log "REJECT" "상태 파일 PID='$pid' — 유효한 양의 정수 아님, 신호 금지"; return 1 ;; esac
   [ -n "$st" ]  || { log "REJECT" "상태 파일 시작 시각 누락 — 신호 금지"; return 1; }
   [ -n "$rt" ]  || { log "REJECT" "상태 파일 프로젝트 경로 누락 — 신호 금지"; return 1; }
   local lt lt_cwd now_st
@@ -133,23 +141,29 @@ print('%s|%s|%s' % (d.get('pid',''), d.get('starttime',''), d.get('root','')))
   lt_cwd=$(listener_cwd)
   [ -n "$lt_cwd" ] || { log "REJECT" "작업 디렉터리 조회 실패 (lsof cwd) — 신호 금지"; return 1; }
   [ "$lt_cwd" = "$rt" ] || { log "REJECT" "대조 실패: 프로젝트 경로 (기록='$rt' 실제 cwd='$lt_cwd') — 신호 금지"; return 1; }
+  # F02: 현재 DBMA_ROOT와 리스너 cwd 일치 확인
+  [ "$lt_cwd" = "$DBMA_ROOT" ] || { log "REJECT" "대조 실패: 현재 DBMA_ROOT='$DBMA_ROOT' ≠ 리스너 cwd='$lt_cwd' — 신호 금지"; return 1; }
   OWNED_PID="$pid"
+  # F03: 최초 승인 신원 고정 (상태 파일 재조회로 대체 금지)
+  _APPROVED_PID="$pid"
+  _APPROVED_ST="$now_st"
+  _APPROVED_RT="$rt"
   log "INFO" "소유권 확인: PID=$pid starttime='$now_st' cwd='$lt_cwd'"
   return 0
 }
 
 # ── Task 1: SIGKILL 직전 동일 프로세스 재확인 ──────────────────────
 kill_identity_check() { # $1=PID → "OK" 또는 실패 사유
-  local p="$1" lt st rec_st
+  local p="$1" lt st
   lt=$(listener_pid)
   [ -n "$lt" ] || { echo "리스너가 이미 소멸"; return 0; }
   [ "$lt" = "$p" ] || { echo "리스너 PID 변경: $p → $lt"; return 0; }
   kill -0 "$p" 2>/dev/null || { echo "프로세스 소멸"; return 0; }
   st=$(proc_starttime "$p")
   [ -n "$st" ] || { echo "시작시각 조회 실패"; return 0; }
-  rec_st=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('starttime',''))" "$STATE_FILE" 2>/dev/null || true)
-  [ -n "$rec_st" ] || { echo "기록 시작시각 없음"; return 0; }
-  [ "$st" = "$rec_st" ] || { echo "시작시각 불일치 (기록='$rec_st' 실제='$st')"; return 0; }
+  # F03: 고정된 최초 승인 신원과 대조 (상태 파일 재조회 금지)
+  [ "$p" = "$_APPROVED_PID" ] || { echo "PID 불일치 (승인='$_APPROVED_PID' 실제='$p')"; return 0; }
+  [ "$st" = "$_APPROVED_ST" ] || { echo "시작시각 불일치 (승인='$_APPROVED_ST' 실제='$st')"; return 0; }
   echo "OK"
   return 0
 }
@@ -251,6 +265,11 @@ _start_core() {
       rm -f "$STATE_FILE"
       log "ERROR" "헬스 ok이나 포트 ${DBMA_PORT}가 증명되지 않은 PID(${actpid:-없음})가 점유 — 관리 상태 미기록, 기동 실패로 처리"
       return 1
+    else
+      # F04: 헬스 ok이지만 리스너 PID 조회 실패 → 실패 처리
+      rm -f "$STATE_FILE"
+      log "ERROR" "헬스 ok이나 리스너 PID 조회 실패 — 관리 상태 미기록, 기동 실패로 처리"
+      return 1
     fi
     log "OK" "서버 응답 확인 (http://$DBMA_HOST:$DBMA_PORT)"
     maybe_open_browser
@@ -328,7 +347,12 @@ cmd_stop() {
 }
 
 cmd_restart() {
-  # Task 2: 잠금을 1회 획득하여 종료 → 재기동 → 준비 확인까지 유지
+  # F05: stop 이전에 기동 전제 조건을 먼저 검증 — 실패 시 기존 서버 종료 금지
+  [ -x "$DBMA_ENV/bin/streamlit" ] || die "venv($DBMA_ENV)/bin/streamlit 없음 — DBMA_ENV 확인" 3
+  [ -f "$DBMA_ROOT/config.yaml" ] || die "프로젝트 root($DBMA_ROOT)에 config.yaml 없음" 3
+  command -v curl >/dev/null 2>&1 || die "curl 명령 없음" 3
+  command -v lsof >/dev/null 2>&1 || die "lsof 명령 없음" 3
+
   port_lock
   trap 'port_unlock' EXIT
   _stop_core
