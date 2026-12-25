@@ -8,7 +8,7 @@ Stitch "프리미엄 랜딩 페이지" 디자인을 Streamlit으로 옮긴 첫 �
 
 import streamlit as st
 
-from core.user_prefs import dismiss_onboarding
+from core.user_prefs import dismiss_onboarding, persist_dismiss_onboarding
 
 _FONT_LINKS = """
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -465,6 +465,8 @@ def render_onboarding_page() -> None:
 
     if nav_library or nav_research or nav_explore:
         dismiss_onboarding()
+        if st.session_state.get("onboarding_never_show", False):
+            persist_dismiss_onboarding()
         st.session_state["show_onboarding"] = False
         # [NAE Phase 1 화면 통합] "AI에게 질문"은 별도 화면이 아니라
         # "Research"(연구·채팅) 화면의 "채팅" 뷰로 통합됨.
@@ -507,9 +509,20 @@ def render_onboarding_page() -> None:
             load_clicked = st.button(
                 "자료 불러오기", use_container_width=True, key="hero_load"
             )
+        # [목회적 실용성 2026-12-22] 온보딩 화면은 기본 동작상 앱(서버)
+        # 재시작마다 다시 표시된다. "다음부터 다시 표시하지 않기"를
+        # 체크하면 완료 선택이 영구 기록(.dbma/user_prefs.json)되어
+        # 다음 앱 기동부터 뜨지 않는다.
+        with btn_col1:
+            st.checkbox(
+                "다음부터 다시 표시하지 않기",
+                key="onboarding_never_show",
+            )
 
     if start_clicked or load_clicked:
         dismiss_onboarding()
+        if st.session_state.get("onboarding_never_show", False):
+            persist_dismiss_onboarding()
         st.session_state["show_onboarding"] = False
         st.session_state["nav_page"] = "Library"
         st.rerun()
@@ -611,6 +624,8 @@ def render_onboarding_page() -> None:
     )
     if help_clicked:
         dismiss_onboarding()
+        if st.session_state.get("onboarding_never_show", False):
+            persist_dismiss_onboarding()
         st.session_state["show_onboarding"] = False
         st.session_state["nav_page"] = "도움말"
         st.rerun()

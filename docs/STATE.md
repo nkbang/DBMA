@@ -1,5 +1,58 @@
 # DBMA State
 
+**[2026-12-22 완료] 목회적 실용성 감사 — Phase A 실행 + Phase D 일부 (CUE).**
+- **감사 보고서**: `docs/NAE_PASTORAL_PRACTICALITY_REVIEW_001.md`(F1~F10
+  전부 근거 명령 인용). 핵심: ① 생성 지연(70.6B 기본, 실측 23분 vs 8b
+  40초)이 최우선 실용성 차단, ② 과도설계 원인은 "아카이브 단계 부재"
+  (docs 405개 중 206개 프로세스 문서), ③ 코퍼스 드리프트는
+  **2026-10-18 한국어 5종 편입 재빌드(`3d005b31`, 매니페스트 기록 확인)** —
+  볼륨별 잔차(-8,811)만 미검증.
+- **Phase A(구현)**: (a) 사이드바 "설정"의 생성 모델/창의성 선택을
+  `.dbma/user_prefs.json`에 영속화(`core/user_prefs.py`에
+  `get_setting`/`set_setting` 추가 — 기존 인메모리 온보딩 플래그 동작
+  유지). 기본 모델 자체는 변경 안 함(70.6B은 사용자 deliberate 선택,
+  Q1 정체 원인 확인 후 판단). (b) 온보딩 "다음부터 다시 표시하지 않기"
+  체크박스(옵트아웃, 기본 재시작 재표시 동작 유지 —
+  `persist_dismiss_onboarding`). (c) README 화면 표를 실제 사이드바
+  7개로 정정.
+- **Phase D(일부)**: 루트 0바이트 파일 8개(`Chunking` `Cleaning`
+  `Embedding` `LLM` `Retrieval` `VectorDB` `__init__.py` `**베타`)+
+  `.dbma.py.swp` 삭제. venv 4종·C1 디렉터리·docs 206개 이동은 교차참조/
+  독점 패키지 확인 전이라 HQ 승인 대기.
+- **테스트**: UI 관련 10파일 **90 passed / 0 failed**(67초, dbma311).
+  신규 회귀 방지: `tests/test_user_prefs.py` 4건 추가 +
+  `test_onboarding_topnav`·`test_chat_settings_overrides` 픽스처에
+  `_PREFS_FILE` 격리(사용자 실제 설정 의존·오염 방지).
+- **커밋 미수행(§7)**: 스테이징에 타 세션 C1 산출물 8,945개 `A` +
+  이전 세션 unstaged `M core/bible_index.py`·`M core/search_telemetry.py`
+  대기 중 — 이번 변경(7파일)은 unstaged 상태로만 유지, 커밋은 HQ 지시 시
+  이번 파일만 별도 커밋 권장.
+
+**[2026-12-21 완료] 검색 Telemetry/BibleIndex 스레드 안전성 결함 수정 (CUE 기동 점검).**
+- **결함(격리 재현 3/3 확인)**: `core/search_telemetry.py`·`core/bible_index.py`의
+  SQLite 연결이 `check_same_thread=False` 없이 생성되어 Streamlit 교차 스레드
+  재사용 시 `sqlite3.ProgrammingError` 발생 — `logs/dbma_ui.log`(2026-11-25)에
+  research.py "Search execution failed"·chat.py "Retrieval failed in generate_answer"
+  로 실제 피해 관측됨. 동일 패턴은 `core/search_cache.py::_L2SqliteCache`(CW-05)에서
+  이미 수정된 이력 있었고 telemetry/bible_index에서만 누락된 상태였음.
+- **수정**: CW-05와 동일한 최소 패턴(`check_same_thread=False` + `threading.Lock`,
+  모든 `_conn` 접근부 직렬화) 적용. 공개 시그니처·스키마·TTL/cache 의미 무변경.
+  회귀 방지 테스트 `tests/test_telemetry_bible_thread_safety.py` 신규(3건 PASS).
+- **검증**: 격리 교차 스레드 재현 수정 전 3/3 오류 → 수정 후 0 오류(읽기+쓰기 경로),
+  전체 회귀 `pytest tests --ignore=tests/nae` → **3600 passed / 2 failed / 6 skipped**
+  (4분 11초). 앱 재기동(PID 20961) HTTP 200, 기동 로그 오류 0건.
+- **실패 2건 = 기존 데이터 상태, 수정과 무관(입증)**: `test_m2_source_registry_governance.py`
+  의 raw_path/checksum 존재 검사 — M2 레지스트리가 참조하는 RAW 4종(Spurgeon TDA-Vol1,
+  Gill ENT-Vol1, Broadus Matt, Carroll IEB-Vol2)이 디스크에 없음(`NAE/corpus/raw/`는
+  .gitignore:98, tracked 0건). 해당 테스트는 수정한 두 모듈을 import하지 않음.
+  RAW는 절대 보호 영역 → 미조치, HQ 판단 필요(원본 수집 또는 레지스트리 정정).
+- **관측(미조치)**: 코퍼스 실측 121,590줄(`wc -l output/bench/tsu_dataset.jsonl`)
+  vs STATE.md 과거 기준선 130,401건 — 드리프트 원인 미검증. 스테이징 8,945개(타
+  세션 C1-INDEPENDENT-VERIFY-* 산출물, 전부 `A`)가 워킹트리에 존재 → 내 변경은
+  unstaged `M core/bible_index.py`·`M core/search_telemetry.py` + 신규 테스트
+  1개뿐이며, 커밋은 스테이징 스윕 위험으로 보류(HQ 승인 대기, Task Order에 커밋
+  지시 없음 — §7 Git 정책).
+
 **[2026-09-18 완료] 배포 게이트 점검 4건 + Retrieval 성능 이슈 발견·수정 (CUE).**
 - **보안 체크리스트(S1-3)**: `scripts/security_preflight.py --apply` 재실행,
   R7 통과(4/5 적용, 1/5 부분충족·백로그). 보고서

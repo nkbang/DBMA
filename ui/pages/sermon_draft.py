@@ -17,6 +17,7 @@
 
 import streamlit as st
 import logging
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -224,16 +225,17 @@ def _render_input_step() -> None:
             max_selections=3,
         )
 
+        fidelity_trial = st.checkbox("본문 충실성 지침 시험", value=state.get("fidelity_trial", False))
         submitted = st.form_submit_button("개요 생성", type="primary", icon=":material/edit_note:", use_container_width=True)
 
     if submitted:
         if not scripture_and_theme.strip():
             st.warning("본문 성경 구절과 설교 주제를 입력하세요.")
         else:
-            _generate_outline(scripture_and_theme.strip(), style_files, sermon_format)
+            _generate_outline(scripture_and_theme.strip(), style_files, sermon_format, fidelity_trial)
 
 
-def _generate_outline(scripture_and_theme: str, style_files: list[str], sermon_format: str) -> None:
+def _generate_outline(scripture_and_theme: str, style_files: list[str], sermon_format: str, fidelity_trial: bool = False) -> None:
     state = st.session_state["sermon_draft_state"]
     processor = _get_processor()
     service = _get_service()
@@ -261,7 +263,7 @@ def _generate_outline(scripture_and_theme: str, style_files: list[str], sermon_f
             return
 
         outline, error = service.generate_outline(
-            scripture_and_theme, response.top_k_results, sermon_format=sermon_format
+            scripture_and_theme, response.top_k_results, sermon_format=sermon_format, fidelity_trial=fidelity_trial
         )
 
     if error:
@@ -279,6 +281,8 @@ def _generate_outline(scripture_and_theme: str, style_files: list[str], sermon_f
     state["sermon_format"] = sermon_format
     state["outline"] = outline
     state["candidates"] = response.top_k_results
+    state["fidelity_trial"] = fidelity_trial
+    state["sentence_reviews"] = {}
     state["expanded"] = {}
     state["status"] = "outline_generated"
     st.rerun()
@@ -433,6 +437,59 @@ def _render_outline_step() -> None:
             st.rerun()
 
 
+def _render_sentence_review(state, service, index):
+    original = state["expanded"][index]
+    prefix = f"sermon_polish_{index}"
+    if st.checkbox("강단 한국어 윤문 · 문장별 검토", key=prefix + "_enabled"):
+        passage = st.text_area("대조할 성경 본문 (절 번호 포함)", key=prefix + "_passage")
+        spans = list(re.finditer(r"[^\n]+?(?:[.!?。！？]+[’”\"']*(?=\s|$)|(?=\n|$))", original))
+        spans = [span for span in spans if span.group().strip()]
+        if not spans:
+            return
+        number = st.selectbox("검토할 원문", range(len(spans)),
+                              format_func=lambda n: spans[n].group().strip(), key=prefix + "_sentence")
+        span = spans[number]
+        sentence = span.group().strip()
+        protected = st.text_input("유지할 원문 문구 (선택)", key=prefix + "_protected")
+        review = state.setdefault("sentence_reviews", {})
+        identity = (original, number, passage, protected)
+        if st.button("윤문 후보 생성", key=prefix + "_generate"):
+            review.pop(index, None)
+            if protected and protected not in sentence:
+                st.warning("유지할 문구는 선택한 원문에 있어야 합니다.")
+            else:
+                try:
+                    review[index] = (identity, service.polish_sentence(sentence, passage, protected))
+                except Exception as exc:
+                    st.error(f"윤문 실패: {exc}")
+        pending = review.get(index)
+        if not pending or pending[0] != identity:
+            return
+        candidate = pending[1]
+        if candidate == sentence:
+            st.info("원문과 동일합니다.")
+            return
+        st.text("원문 · " + sentence)
+        st.text("후보 · " + candidate)
+        if protected and protected not in candidate:
+            st.warning("후보에서 승인 문구가 누락되었습니다.")
+        quotes = r'[“「"]([^”」"]+)[”」"]'
+        if re.findall(quotes, sentence) != re.findall(quotes, candidate):
+            st.warning("직접 인용이 변경되었습니다. 위 본문과 대조하세요.")
+        if st.button("원문 유지", key=prefix + "_keep"):
+            review.pop(index)
+            st.rerun()
+        if st.button("후보 채택", key=prefix + "_accept", disabled=bool(protected and protected not in candidate)):
+            start = span.start() + len(span.group()) - len(span.group().lstrip())
+            end = span.start() + len(span.group().rstrip())
+            revised = original[:start] + candidate + original[end:]
+            guard = service.review_revised_point(revised, state["candidates"])
+            state["expanded"][index] = revised
+            state["expanded_claim_guard"][index] = guard
+            review.pop(index)
+            st.rerun()
+
+
 def _render_expansion_step() -> None:
     state = st.session_state["sermon_draft_state"]
     outline: SermonOutline = state["outline"]
@@ -491,7 +548,9 @@ def _render_expansion_step() -> None:
                     cg_result.absolute_claim_blocked or cg_result.scope_qualifier_required
                 ):
                     _render_claim_guard_warning(cg_result)
+                _render_sentence_review(state, service, i)
                 if st.button("다시 생성", icon=":material/refresh:", key=f"sermon_regen_{i}"):
+                    state.get("sentence_reviews", {}).pop(i, None)
                     del state["expanded"][i]
                     state["expanded_claim_guard"].pop(i, None)
                     st.rerun()
@@ -504,6 +563,7 @@ def _render_expansion_step() -> None:
                             state["candidates"],
                             style_examples,
                             sermon_format=state["sermon_format"],
+                            fidelity_trial=state.get("fidelity_trial", False),
                         )
                     if error:
                         st.error(f"생성 실패: {error}")

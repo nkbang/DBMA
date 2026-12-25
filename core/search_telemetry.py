@@ -21,6 +21,7 @@ this pipeline yet and are recorded honestly rather than invented:
 from __future__ import annotations
 
 import sqlite3
+import threading
 import time
 from pathlib import Path
 from typing import Optional
@@ -54,7 +55,15 @@ CREATE INDEX IF NOT EXISTS idx_search_click_query ON search_click(query_record_i
 class SearchTelemetry:
     def __init__(self, db_path: str | Path) -> None:
         self.db_path = str(db_path)
-        self._conn = sqlite3.connect(self.db_path)
+        # [thread-safety fix 2026-12-21] Same pattern as
+        # core/search_cache.py::_L2SqliteCache (CW-05, 2026-09-29).
+        # Streamlit processes script reruns on different threads; a connection
+        # created on one thread raises sqlite3.ProgrammingError when reused on
+        # another (observed in logs/dbma_ui.log 2026-11-25, breaking
+        # ui/pages/research.py search and ui/pages/chat.py retrieval via
+        # HybridQueryProcessor.process -> record_query).
+        self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        self._lock = threading.Lock()
         self._conn.executescript(_SCHEMA)
         self._conn.commit()
 
@@ -75,26 +84,28 @@ class SearchTelemetry:
     ) -> int:
         """Record one query's telemetry. Returns the new row id, used by
         `record_click()` to correlate a later click back to this query."""
-        cur = self._conn.execute(
-            """INSERT INTO search_query
-               (timestamp, query_text, route, result_count, candidate_count,
-                latency_ms, merge_time_ms, embedding_time_ms, ann_time_ms, cache_hit)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                time.time(), query_text, route, result_count, candidate_count,
-                latency_ms, merge_time_ms, embedding_time_ms, ann_time_ms, int(cache_hit),
-            ),
-        )
-        self._conn.commit()
-        return cur.lastrowid
+        with self._lock:
+            cur = self._conn.execute(
+                """INSERT INTO search_query
+                   (timestamp, query_text, route, result_count, candidate_count,
+                    latency_ms, merge_time_ms, embedding_time_ms, ann_time_ms, cache_hit)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    time.time(), query_text, route, result_count, candidate_count,
+                    latency_ms, merge_time_ms, embedding_time_ms, ann_time_ms, int(cache_hit),
+                ),
+            )
+            self._conn.commit()
+            return cur.lastrowid
 
     def record_click(self, query_record_id: int, tsu_id: str, rank: int) -> None:
         """`rank` is 1-indexed position in the result list the user clicked."""
-        self._conn.execute(
-            "INSERT INTO search_click (query_record_id, tsu_id, rank, timestamp) VALUES (?, ?, ?, ?)",
-            (query_record_id, tsu_id, rank, time.time()),
-        )
-        self._conn.commit()
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO search_click (query_record_id, tsu_id, rank, timestamp) VALUES (?, ?, ?, ?)",
+                (query_record_id, tsu_id, rank, time.time()),
+            )
+            self._conn.commit()
 
     # --- Aggregates -------------------------------------------------------
 
@@ -107,11 +118,12 @@ class SearchTelemetry:
         return self._fraction("result_count = 0")
 
     def _fraction(self, where: str) -> float:
-        total = self._conn.execute("SELECT COUNT(*) FROM search_query").fetchone()[0]
-        if total == 0:
-            return 0.0
-        matched = self._conn.execute(f"SELECT COUNT(*) FROM search_query WHERE {where}").fetchone()[0]
-        return matched / total
+        with self._lock:
+            total = self._conn.execute("SELECT COUNT(*) FROM search_query").fetchone()[0]
+            if total == 0:
+                return 0.0
+            matched = self._conn.execute(f"SELECT COUNT(*) FROM search_query WHERE {where}").fetchone()[0]
+            return matched / total
 
     def avg_candidate_count(self) -> float:
         return self._avg("candidate_count")
@@ -132,22 +144,24 @@ class SearchTelemetry:
         return self._fraction("cache_hit = 1")
 
     def _avg(self, column: str) -> float:
-        row = self._conn.execute(f"SELECT AVG({column}) FROM search_query").fetchone()
-        return row[0] if row and row[0] is not None else 0.0
+        with self._lock:
+            row = self._conn.execute(f"SELECT AVG({column}) FROM search_query").fetchone()
+            return row[0] if row and row[0] is not None else 0.0
 
     def click_through_rate(self, top_n: int) -> float:
         """Fraction of queries where the clicked result's rank was <= top_n
         (Top1/Top5 Click from the HQ spec — call with top_n=1 or 5). A query
         with multiple clicks counts once if ANY of its clicks was within
         top_n."""
-        total = self._conn.execute("SELECT COUNT(*) FROM search_query").fetchone()[0]
-        if total == 0:
-            return 0.0
-        hit = self._conn.execute(
-            "SELECT COUNT(DISTINCT query_record_id) FROM search_click WHERE rank <= ?",
-            (top_n,),
-        ).fetchone()[0]
-        return hit / total
+        with self._lock:
+            total = self._conn.execute("SELECT COUNT(*) FROM search_query").fetchone()[0]
+            if total == 0:
+                return 0.0
+            hit = self._conn.execute(
+                "SELECT COUNT(DISTINCT query_record_id) FROM search_click WHERE rank <= ?",
+                (top_n,),
+            ).fetchone()[0]
+            return hit / total
 
     def summary(self) -> dict[str, float]:
         """All aggregates in one call — what a telemetry dashboard would show."""
