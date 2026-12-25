@@ -14,6 +14,7 @@
 import streamlit as st
 
 from ui.pages._base import BasePage
+from ui.components.sermon_evidence import render_evidence
 from ui.pages._passage_commentary_tab import render_passage_commentary_tab
 from ui.pages.sermon_draft import render_sermon_draft_page
 from core.generation import SERMON_FORMATS
@@ -92,6 +93,8 @@ def _render_hub_tab() -> None:
     with col_right:
         st.markdown("### 개요 초안")
         _render_outline(state)
+
+    render_evidence(state)
 
     st.divider()
     st.caption(

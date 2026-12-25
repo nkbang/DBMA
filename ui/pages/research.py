@@ -477,7 +477,9 @@ def _append_search_result_to_sermon_research(result: dict) -> None:
         "tsu_id": result.get("tsu_id", ""),
         "document_id": result.get("document_id", ""),
         "excerpt": result.get("snippet", ""),
-        "source_label": result.get("source", ""),
+        "source_label": result.get("source") or result.get("source_file", ""),
+        **{k: result[k] for k in ("author", "source_title", "verse_mapping", "citation_id")
+           if result.get(k)},
         "added_at": datetime.datetime.now().isoformat(timespec="seconds"),
     })
 
@@ -769,6 +771,8 @@ def _format_candidate(candidate: RankedCandidate, parsed_query, *, citation: Opt
 
     # Add citation fields additively — only when present and non-None
     if citation is not None:
+        if getattr(citation, "citation_id", None):
+            result["citation_id"] = citation.citation_id
         if citation.source_author:
             result["author"] = citation.source_author
         if citation.source_title:
