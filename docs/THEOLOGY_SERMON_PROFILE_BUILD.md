@@ -11,3 +11,7 @@
 ## 후속 중복 정리 완료 (100%)
 
 가중치와 실행 설정이 같은 V3 latest를 DBMA 기본 V2로 통합하고 V3 정의를 제거했다. V2·V3·V4의 sermon-20261225 태그도 제거했다. 위 적용본 태그 안내는 정리 전 기록이다. 다른 SYSTEM을 가진 before-sermon-20261225 복구본은 유지했다. 전체 28개 중 4개 삭제 후 남은 24개 태그의 digest가 기존과 일치했다. 기존 V3 이름이 필요한 경우 `ollama cp my-theology-bot-v2:latest my-theology-bot-v3:latest`로 복원할 수 있다.
+
+## 구형 모델 6개 삭제 완료 (100%)
+
+사용자 요청으로 my-theology-bot-v2·v3·v4의 before-sermon-20261225 태그와 nae-gen-qwen36:ab, nae-gen-qwen38:ab, qwen3.6:35b-DBMAcode를 삭제했다. 위 복구 태그를 이용한 복원 명령은 더 이상 사용할 수 없다. 전체 24개에서 18개로 줄었으며 남은 모든 태그의 digest 일치와 Ollama show 응답을 확인했다.
