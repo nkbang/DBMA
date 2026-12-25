@@ -94,6 +94,42 @@ streamlit run dbma_ui.py
 
 브라우저가 자동으로 열리고 Streamlit UI가 표시됩니다.
 
+> **원클릭 Launcher (권장)** — `scripts/dbma_launcher.command`를 이중클릭하면
+> 상태 보고 후 기동·브라우저 실행이 한 번에 됩니다. 터미널에서는:
+>
+> ```bash
+> bash scripts/dbma_launcher.sh start      # 기동 (중복 감지 — 이미 실행 중이면 생략)
+> bash scripts/dbma_launcher.sh stop       # 종료
+> bash scripts/dbma_launcher.sh restart    # 재기동 (단일 잠금 유지)
+> bash scripts/dbma_launcher.sh status     # UI/Ollama/Qdrant 상태
+> bash scripts/dbma_launcher.sh logs 30    # 로그 최미 30행
+> ```
+>
+> **Finder에서 원클릭 기동** — Finder에서 `scripts/dbma_launcher.command`를
+> 이중클릭하면 기본 포트 `8501`에 기동합니다. 격리 포트(시험·개발용)에서는
+> 다음처럼 포트를 명시한 .command 파일을 만들어 사용하세요:
+>
+> ```bash
+> # 격리 포트 8704용 원클릭 파일 생성
+> cat > ~/Desktop/DBMA_8704.command << 'CMD'
+> #!/bin/bash
+> cd /Users/David/DBMA || exit 1
+> export DBMA_PORT=8704
+> exec bash scripts/dbma_launcher.command "$@"
+> CMD
+> chmod +x ~/Desktop/DBMA_8704.command
+> ```
+>
+> Finder에서 이 파일을 이중클릭하면 포트 8704에 기동합니다.
+>
+> **운영 8501 유지** — Launcher는 기존에 실행 중인 정상 DBMA를 감지하면
+> 재기동하지 않고 화면만 다시 엽니다 (종료 권한 미인수). 운영 인스턴스는
+> `stop`으로만 종료하세요.
+>
+> Launcher는 `127.0.0.1:8501`에 바인딩하며, 로그는 `logs/streamlit/stdout.log`,
+> 기동 이력은 `logs/launcher.log`에 남깁니다 (재부팅·세션 종료로 서버가
+> 사라진 뒤에는 이 Launcher로 다시 띄우세요).
+
 ---
 
 ## 6. 최초 실행 확인
@@ -119,7 +155,7 @@ streamlit run dbma_ui.py
 
 ### 로그 위치
 - 프로젝트 로그: `logs/`
-- Streamlit 로그: 터미널 출력
+- Streamlit 로그: 터미널 출력 (Launcher 기동 시 `logs/streamlit/stdout.log`)
 
 ### 흔한 오류 5가지
 

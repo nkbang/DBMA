@@ -33,6 +33,7 @@ from ui.pages.sermon_research import render_sermon_workspace_page
 from ui.pages.onboarding import render_onboarding_page
 from ui.pages.help import render_help_page
 from core.user_prefs import has_dismissed_onboarding
+from core import user_prefs
 
 
 # 사이드바 브랜드 워드마크 "내서재" — 클릭 시 온보딩 페이지로 이동.
@@ -394,7 +395,7 @@ SETTINGS_TEMPERATURE_KEY = "settings_temperature"
 
 
 def _render_settings_expander() -> None:
-    """Sidebar 설정 — 답변 생성에 쓰이는 모델/창의성을 세션 단위로 바꾼다.
+    """Sidebar 설정 — 답변 생성에 쓰이는 모델/창의성을 바꾼다.
 
     [docs/UI-REALIGNMENT-PROPOSAL-v1.md §P1] 이 앱에는 설정 UI가 아예
     없었다 — 설정 화면이던 ui/sidebar.py가 어디서도 import되지 않는 죽은
@@ -411,14 +412,29 @@ def _render_settings_expander() -> None:
     여기 또 넣으면 중복이다. 휴지통 보관기간은 config.yaml을 읽는
     모듈 상수라 재시작 없이는 바꿔도 반영되지 않아 제외했다.
 
-    세션 범위인 것도 의도적이다 — config.yaml에 쓰면 재시작해야 반영되고,
-    git 추적 파일을 UI가 실행 중에 고쳐 쓰게 된다.
+    [2026-12-22 목회적 실용성 개량] 선택값은 config.yaml이 아니라
+    `.dbma/user_prefs.json`(core.user_prefs, .gitignore 대상)에 기록되어
+    앱 재시작 후에도 유지된다 — 이전에는 "세션 범위"가 의도적 설계였지만,
+    기본 모델이 무거운 상황에서 매 재시작마다 가벼운 모델로 재선택해야
+    한다는 실사용 마찰로 전환했다. config.yaml은 여전히 재시작 시점의
+    기본값 authority다 — 기록된 선택이 없으면
+    DEFAULT_GEN_MODEL/DEFAULT_TEMPERATURE가 쓰인다.
     """
     with st.expander("설정", expanded=False):
         options = list(GEN_MODEL_OPTIONS)
         if DEFAULT_GEN_MODEL not in options:
             options.insert(0, DEFAULT_GEN_MODEL)
-        current = st.session_state.get(SETTINGS_GEN_MODEL_KEY, DEFAULT_GEN_MODEL)
+        # [설정 영속화] 브라우저 세션 첫 렌더 시 session_state를
+        # 마지막으로 기록한 값으로 초기화(서버 재시작을 버틴다).
+        if SETTINGS_GEN_MODEL_KEY not in st.session_state:
+            st.session_state[SETTINGS_GEN_MODEL_KEY] = user_prefs.get_setting(
+                "gen_model", DEFAULT_GEN_MODEL
+            )
+        if SETTINGS_TEMPERATURE_KEY not in st.session_state:
+            st.session_state[SETTINGS_TEMPERATURE_KEY] = float(
+                user_prefs.get_setting("temperature", DEFAULT_TEMPERATURE)
+            )
+        current = st.session_state[SETTINGS_GEN_MODEL_KEY]
 
         st.selectbox(
             "답변 생성 모델",
@@ -428,14 +444,14 @@ def _render_settings_expander() -> None:
             help=(
                 "AI 답변을 만들 때 쓰는 모델입니다. 기본 모델이 무거워 "
                 "느리거나 메모리가 부족하면 더 가벼운 모델로 바꾸세요. "
-                "이 창을 닫으면(앱 재시작) 기본값으로 돌아갑니다."
+                "이 선택은 앱 재시작 후에도 기억됩니다."
             ),
         )
         st.slider(
             "답변 창의성",
             min_value=0.0,
             max_value=1.0,
-            value=float(st.session_state.get(SETTINGS_TEMPERATURE_KEY, DEFAULT_TEMPERATURE)),
+            value=float(st.session_state[SETTINGS_TEMPERATURE_KEY]),
             step=0.05,
             key=SETTINGS_TEMPERATURE_KEY,
             help=(
@@ -443,6 +459,18 @@ def _render_settings_expander() -> None:
                 "표현이 자유로워집니다. 신학 자료 인용에는 낮은 값을 권합니다."
             ),
         )
+        # [설정 영속화] 저장값과 다른 값(사용자가 바꾼 것)만 기록 —
+        # 매 rerun마다 불필요한 디스크 쓰기를 피한다.
+        _saved_model = user_prefs.get_setting("gen_model", DEFAULT_GEN_MODEL)
+        if _saved_model != st.session_state[SETTINGS_GEN_MODEL_KEY]:
+            user_prefs.set_setting("gen_model", st.session_state[SETTINGS_GEN_MODEL_KEY])
+        _saved_temperature = float(
+            user_prefs.get_setting("temperature", DEFAULT_TEMPERATURE)
+        )
+        if abs(_saved_temperature - float(st.session_state[SETTINGS_TEMPERATURE_KEY])) > 1e-9:
+            user_prefs.set_setting(
+                "temperature", float(st.session_state[SETTINGS_TEMPERATURE_KEY])
+            )
         st.caption(
             "청킹·OCR 설정은 '자료 등록' 탭, 검색 결과 개수는 '자료 찾기' 탭에 있습니다."
         )

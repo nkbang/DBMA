@@ -18,6 +18,7 @@ canonical-key posting-list storage on top of both.
 from __future__ import annotations
 
 import sqlite3
+import threading
 from pathlib import Path
 from typing import Optional
 
@@ -109,7 +110,16 @@ class BibleIndex:
 
     def __init__(self, db_path: str | Path) -> None:
         self.db_path = str(db_path)
-        self._conn = sqlite3.connect(self.db_path)
+        # [thread-safety fix 2026-12-21] Same pattern as
+        # core/search_cache.py::_L2SqliteCache (CW-05) and
+        # core/search_telemetry.py: the background index-builder thread
+        # (core/index_orchestrator.py::reconcile_pending -> add_tsus /
+        # delete_document) and Streamlit script threads (lookup via
+        # HybridRetriever bible route) share this instance; a bare
+        # sqlite3.connect() raises sqlite3.ProgrammingError on cross-thread
+        # use (reproduced 3/3 in isolation, 2026-12-21).
+        self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        self._lock = threading.Lock()
         self._conn.executescript(_SCHEMA)
         self._conn.commit()
 
@@ -127,16 +137,18 @@ class BibleIndex:
             for key, granularity in _keys_for_verse_mapping(tsu.get("verse_mapping") or {}):
                 rows.append((key, tsu_id, document_id, granularity))
         if rows:
-            self._conn.executemany(
-                "INSERT INTO bible_posting (canonical_key, tsu_id, document_id, granularity) VALUES (?, ?, ?, ?)",
-                rows,
-            )
-            self._conn.commit()
+            with self._lock:
+                self._conn.executemany(
+                    "INSERT INTO bible_posting (canonical_key, tsu_id, document_id, granularity) VALUES (?, ?, ?, ?)",
+                    rows,
+                )
+                self._conn.commit()
         return len(rows)
 
     def delete_document(self, document_id: str) -> None:
-        self._conn.execute("DELETE FROM bible_posting WHERE document_id = ?", (document_id,))
-        self._conn.commit()
+        with self._lock:
+            self._conn.execute("DELETE FROM bible_posting WHERE document_id = ?", (document_id,))
+            self._conn.commit()
 
     def replace_document(self, document_id: str, new_tsus: list[dict]) -> int:
         """Delete all rows for `document_id`, then add `new_tsus` — same
@@ -147,10 +159,11 @@ class BibleIndex:
 
     def lookup(self, key: str) -> list[str]:
         """tsu_ids posted under an exact canonical key."""
-        cur = self._conn.execute(
-            "SELECT DISTINCT tsu_id FROM bible_posting WHERE canonical_key = ?", (key,)
-        )
-        return [row[0] for row in cur.fetchall()]
+        with self._lock:
+            cur = self._conn.execute(
+                "SELECT DISTINCT tsu_id FROM bible_posting WHERE canonical_key = ?", (key,)
+            )
+            return [row[0] for row in cur.fetchall()]
 
     def lookup_scripture_ref(self, ref: ScriptureReference) -> list[str]:
         """tsu_ids matching a parsed query's scripture reference — tries the

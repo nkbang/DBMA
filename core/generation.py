@@ -908,6 +908,12 @@ def _parse_outline(text: str) -> SermonOutline:
     return outline
 
 
+_PASSAGE_FIDELITY = (
+    "각 문장을 쓴 뒤, 그 문장이 본문에 없는 비교 대상이나 사람의 자격 조건을 "
+    "추가했는지 확인하고, 그런 내용은 지워라."
+)
+
+
 class SermonDraftService:
     """설교문 작성 워크플로 전용 서비스. Ollama 호출은 자체 수행하되(단발
     generate 패턴은 GenerationService와 동일), 프롬프트 템플릿은 개요
@@ -923,6 +929,7 @@ class SermonDraftService:
         sermon_format: str = _DEFAULT_SERMON_FORMAT,
         gen_model: str = DEFAULT_GEN_MODEL,
         temperature: float = DEFAULT_TEMPERATURE,
+        fidelity_trial: bool = False,
     ) -> tuple[SermonOutline, Optional[str]]:
         """검색된 자료를 근거로 설교 개요(서론/대지/결론) 1차 초안을
         생성한다. 실패 시 (빈 SermonOutline, 에러 메시지) 반환 — 절대
@@ -939,6 +946,8 @@ class SermonDraftService:
             f"참고 자료:\n{context_block}\n\n"
             f"{_outline_format_instructions(sermon_format, _external_source_directive(candidates))}"
         )
+        if fidelity_trial:
+            base_prompt += "\n" + _PASSAGE_FIDELITY
         try:
             prompt = base_prompt
             raw = ""
@@ -979,6 +988,28 @@ class SermonDraftService:
             )
             return SermonOutline(title="", introduction=""), str(e)
 
+    @staticmethod
+    def review_revised_point(text, candidates):
+        return _run_claim_guard(text, candidates)
+
+    def polish_sentence(self, original: str, passage: str, protected: str = "") -> str:
+        """고정된 본문과 원문으로 검토용 후보 한 개를 생성한다."""
+        if not original.strip() or not passage.strip():
+            raise ValueError("원문과 대조할 성경 본문을 입력하세요.")
+        prompt = (
+            "강단에서 읽기 좋은 한국어로 원문 한 문장만 다듬어라. "
+            "직접 인용은 제공된 번역본과 일치시키고 간접화법은 자연스럽게 맺어라. "
+            "주어, 대상, 사건 순서를 보존하고 새 해석이나 적용을 추가하지 마라. "
+            "승인 문구는 그대로 유지하라. 설명 없이 수정 문장만 출력하라.\n"
+            f"성경 본문:\n{passage}\n승인 문구: {protected}\n원문:\n{original}"
+        )
+        result = ollama.generate(model=DEFAULT_GEN_MODEL, prompt=prompt,
+                                 options=_sermon_gen_options(DEFAULT_TEMPERATURE))
+        candidate = result["response"].strip()
+        if not candidate or result.get("done_reason") == "length":
+            raise ValueError("완결된 윤문 후보를 받지 못했습니다.")
+        return candidate
+
     def expand_point(
         self,
         point_text: str,
@@ -988,6 +1019,7 @@ class SermonDraftService:
         sermon_format: str = _DEFAULT_SERMON_FORMAT,
         gen_model: str = DEFAULT_GEN_MODEL,
         temperature: float = DEFAULT_TEMPERATURE,
+        fidelity_trial: bool = False,
     ) -> tuple[str, Optional[str], ClaimGuardResult | None]:
         """승인된 대지 하나를 실제 설교문 문단으로 확장한다.
         style_examples는 콘텐츠 근거가 아니라 어투 참고용 — 별도 절로
@@ -1018,6 +1050,8 @@ class SermonDraftService:
             f"{style_section}\n\n"
             f"{style_guidance}"
         )
+        if fidelity_trial:
+            base_prompt += "\n" + _PASSAGE_FIDELITY
         try:
             prompt = base_prompt
             text = ""

@@ -15,11 +15,14 @@ APP_PATH = os.path.join(os.path.dirname(__file__), "..", "ui", "app.py")
 
 
 @pytest.fixture(autouse=True)
-def _isolate_user_prefs(monkeypatch):
+def _isolate_user_prefs(monkeypatch, tmp_path):
     """dismiss_onboarding()은 프로세스 메모리(core.user_prefs._prefs)에
     남는다 — 테스트끼리 그 상태를 공유하지 않도록 매 테스트마다 새
-    dict로 초기화한다."""
+    dict로 초기화한다. 파일 기반 기록(.dbma/user_prefs.json)도
+    tmp_path로 바꿔 실제 사용자 선택이 테스트에 영향을 주지 않게
+    한다."""
     monkeypatch.setattr(core.user_prefs, "_prefs", {})
+    monkeypatch.setattr(core.user_prefs, "_PREFS_FILE", tmp_path / "user_prefs.json")
 
 
 def _run_onboarding() -> AppTest:

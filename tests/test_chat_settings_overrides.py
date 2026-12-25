@@ -31,6 +31,16 @@ except ImportError:  # pragma: no cover - environment-dependent
 from ui.pages import chat as chat_module
 
 
+@pytest.fixture(autouse=True)
+def _isolate_user_prefs_file(monkeypatch, tmp_path):
+    """[2026-12-22] 사이드바 설정 expander가 사용자 실제 영속 설정
+    (`.dbma/user_prefs.json`)을 읽게 됨 — tmp_path의 (없는) 경로로
+    바꿔 사용자의 실제 선택에 테스트가 의존하거나 오염하지 않게 한다."""
+    import core.user_prefs
+
+    monkeypatch.setattr(core.user_prefs, "_PREFS_FILE", tmp_path / "user_prefs.json")
+
+
 @pytest.fixture()
 def fake_session(monkeypatch):
     state: dict = {}
