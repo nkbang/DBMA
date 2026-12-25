@@ -21,7 +21,7 @@
 #     이 SYSTEM 문자열은 core/sermon/doctrine_vocabulary.py::DENOMINATION_PROFILE
 #     과 동일한 전통 표현을 쓴다.
 #
-# 설교 지침은 v2·v3·v4에 공통 적용한다. 설치본은 기존 가중치를 보존해 재생성한다.
+# 설교 지침은 v2·v4에 공통 적용한다. 설치본은 기존 가중치를 보존해 재생성한다.
 # 재생성 방법:
 #   ollama create my-theology-bot-v2 -f resources/models/Modelfile.theology-bot-v2
 #

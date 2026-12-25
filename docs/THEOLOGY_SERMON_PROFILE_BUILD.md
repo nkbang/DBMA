@@ -7,3 +7,7 @@
 - 로컬 복구는 각 모델에 대해 다음과 같이 실행한다. 예컨대 `ollama cp my-theology-bot-v2:before-sermon-20261225 my-theology-bot-v2:latest`. 적용본 태그는 sermon-20261225다.
 - test_theology_sermon_profile, test_sermon_no_fabricated_illustration, test_sermon_draft_repeat_penalty 합계 13건 통과.
 - V2 단독 호출에서 엡 2:8–10 요약을 주고 봉사를 쉬는 성도의 두려움을 질문했다. 정상 종료하고 질문에 답했지만 行爲(행위) 혼입과 어색한 표현이 남았다. V3·V4 장문 품질과 UI 전체 경로는 검증하지 않았다. V4 추론 설정도 기존과 같다.
+
+## 후속 중복 정리 완료 (100%)
+
+가중치와 실행 설정이 같은 V3 latest를 DBMA 기본 V2로 통합하고 V3 정의를 제거했다. V2·V3·V4의 sermon-20261225 태그도 제거했다. 위 적용본 태그 안내는 정리 전 기록이다. 다른 SYSTEM을 가진 before-sermon-20261225 복구본은 유지했다. 전체 28개 중 4개 삭제 후 남은 24개 태그의 digest가 기존과 일치했다. 기존 V3 이름이 필요한 경우 `ollama cp my-theology-bot-v2:latest my-theology-bot-v3:latest`로 복원할 수 있다.
